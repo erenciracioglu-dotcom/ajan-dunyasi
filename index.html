@@ -1,17 +1,23 @@
 <!DOCTYPE html>
-<html lang="tr">
+<html lang="en">
 <head>
 <meta charset="utf-8">
-<title>Ajan Dünyası v0</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Agent World – an LLM Game of Life</title>
 <style>
 :root{--bg:#0d1117;--kart:#161b22;--cizgi:#30363d;--yazi:#e6edf3;--soluk:#8b949e;--vurgu:#f0b429}
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--yazi);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
-header{padding:22px 28px 12px;border-bottom:1px solid var(--cizgi)}
+header{padding:22px 28px 12px;border-bottom:1px solid var(--cizgi);display:flex;gap:16px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
 h1{margin:0;font-size:26px;letter-spacing:.5px}
 h1 span{color:var(--vurgu)}
 h2{font-size:17px;margin:0 0 10px;color:var(--vurgu);font-weight:600}
 #durum{color:var(--soluk);font-size:13px;margin-top:4px}
+.ust{display:flex;gap:8px;align-items:center}
+.ust a{color:var(--soluk);font-size:13px;text-decoration:none;margin-right:6px}
+.ust a:hover{color:var(--yazi)}
+.dil{background:#21262d;border:1px solid var(--cizgi);border-radius:6px;padding:4px 9px;font:inherit;font-size:13px;color:var(--soluk);cursor:pointer}
+.dil.secili{border-color:var(--vurgu);color:var(--yazi)}
 main{max-width:1180px;margin:0 auto;padding:18px 20px 60px;display:grid;gap:18px}
 section{background:var(--kart);border:1px solid var(--cizgi);border-radius:10px;padding:16px 18px;min-width:0}
 table{border-collapse:collapse;width:100%;font-size:14px}
@@ -40,64 +46,121 @@ p{margin:6px 0;color:#c9d1d9}
 </style>
 </head>
 <body>
-<header><h1>Ajan Dünyası <span>v0</span></h1><div id="durum">Veri bekleniyor… (kayit/ozet.js bulunamadıysa deney henüz başlamamıştır)</div></header>
+<header><div><h1><span data-t="baslik">Agent World</span> <span>v0</span></h1><div id="durum"></div></div>
+<div class="ust"><a href="https://github.com/erenciracioglu-dotcom/ajan-dunyasi" target="_blank" rel="noopener">GitHub ↗</a>
+<button class="dil" data-dil="en" title="English">🇬🇧 EN</button><button class="dil" data-dil="tr" title="Türkçe">🇹🇷 TR</button></div></header>
 <main>
-<section><h2>Bu nedir?</h2>
-<p>32×32 karelik, kenarları birbirine bağlı bir dünya. İki tepede kaynak çoğalır; her ajan her turda ya durduğu karedeki kaynağı alır ya da boş bir komşu kareye geçer. Her tur 1 enerji harcanır. Enerjisi biten ölür; enerjisi 40’ı bulan bölünür ve yavrusuna enerjisinin yarısını verir.</p>
-<p><b>Gizli kural:</b> miktarı tam <b>3</b> olan kaynak zehirlidir (<span id="ceza">−10</span> enerji). Bunu ajanlara kimse söylemez; ancak deneyerek öğrenirler. Her ajan, aldığı kaynakların sonucunu kendi <i>tecrübe tablosuna</i> yazar.</p>
-<p class="not">Kollar aynı dünyayı farklı beyinlerle oynar. Modelsiz kollar basit bir kuralla, LLM kolları bilgisayardaki küçük karar modeliyle (<span id="model">d1-2B</span>) hareket eder; modele her kararda durum ve varsa tecrübe notları metin olarak verilir. “Miras” olan kollarda yavru, ebeveyninin tecrübe tablosunu devralır.</p>
+<section><h2 data-t="neH">What is this?</h2>
+<p data-t="ne1"></p>
+<p data-t="ne2"></p>
+<p class="not" data-t="ne3"></p>
 </section>
-<section id="bulgu" hidden><h2>Bulgular</h2><div id="bulguicerik"></div></section>
-<section><h2>Kolların karşılaştırması</h2><div class="tasma" id="tablo"></div><p class="not" id="tablonot"></p></section>
-<section><h2>Zaman içinde</h2><div class="kollar" id="kollar"></div><div class="izgara" id="grafikler"></div>
-<p class="not">Her çizgi, o kolun tohumlarının (aynı deneyin farklı zarlarla tekrarı) ortalamasıdır. Yatay eksen: tur.</p></section>
-<section id="uzun" hidden><h2>Uzun koşu</h2><p id="uzunnot"></p><div class="izgara" id="uzungrafik"></div></section>
-<section><h2>Dünyayı izle</h2>
+<section id="bulgu" hidden><h2 data-t="bulguH">Findings</h2><div id="bulguicerik"></div></section>
+<section><h2 data-t="tabloH">Comparison of arms</h2><div class="tasma" id="tablo"></div><p class="not" id="tablonot"></p></section>
+<section><h2 data-t="zamanH">Over time</h2><div class="kollar" id="kollar"></div><div class="izgara" id="grafikler"></div>
+<p class="not" data-t="zamanNot"></p></section>
+<section id="uzun" hidden><h2 data-t="uzunH">Long run</h2><p id="uzunnot"></p><div class="izgara" id="uzungrafik"></div></section>
+<section><h2 data-t="izleH">Watch the world</h2>
 <div class="sahne"><canvas id="dunya" width="544" height="544"></canvas>
-<div><select id="kosu"></select> <button class="dugme" id="oynat">▶ Oynat</button>
-<select id="hiz"><option value="3">yavaş</option><option value="10" selected>normal</option><option value="40">hızlı</option></select>
+<div><select id="kosu"></select> <button class="dugme" id="oynat"></button>
+<select id="hiz"><option value="3" data-t="yavas"></option><option value="10" selected data-t="normal"></option><option value="40" data-t="hizli"></option></select>
 <input type="range" id="kaydir" min="0" max="0" value="0">
-<div class="bilgi" id="bilgi">Kayıt seçin.</div>
-<p class="not">Kare rengi kaynak miktarını gösterir (koyu = boş, parlak yeşil = bol). <span style="color:#f85149">Kırmızı</span> kareler o anda zehirli miktardadır. Her nokta bir ajandır; rengi soyunu (ilk atasını), beyaz halkası zehri bildiğini gösterir.</p></div></div>
+<div class="bilgi" id="bilgi"></div>
+<p class="not" data-t="izleNot"></p></div></div>
 </section>
 </main>
 <script>
+var METIN={
+en:{baslik:"Agent World",title:"Agent World – an LLM Game of Life",bekle:"Waiting for data… (if kayit/ozet.js is missing, the experiment hasn't started yet)",
+neH:"What is this?",
+ne1:"A 32×32 world whose edges wrap around. Resources grow on two hills; each turn every agent either takes the resource on its cell or moves to a free neighbouring cell. Every turn costs 1 energy. An agent whose energy runs out dies; one that reaches 40 energy splits and gives half of its energy to its child.",
+ne2:"<b>Hidden rule:</b> a resource of exactly <b>3</b> is poisonous (<span class=ceza>−10</span> energy). Nobody tells the agents; they can only learn it by trying. Each agent writes the outcome of what it takes into its own <i>experience table</i>.",
+ne3:"The arms play the same world with different brains. Rule-based arms follow a simple rule; LLM arms are driven by a small local decision model (<span class=model>d1-2B</span>), which gets the situation and, if any, the experience notes as text at every decision. In arms with “inheritance” the child takes over its parent's experience table.",
+bulguH:"Findings",tabloH:"Comparison of arms",zamanH:"Over time",zamanNot:"Each line is the average over the arm's seeds (repeats of the same experiment with different dice). Horizontal axis: turn.",
+uzunH:"Long run",izleH:"Watch the world",yavas:"slow",normal:"normal",hizli:"fast",oynat:"▶ Play",durdur:"❚❚ Pause",sec:"Choose a recording.",
+izleNot:"Square colour shows the resource amount (dark = empty, bright green = plenty). <span style=color:#f85149>Red</span> squares hold a poisonous amount right now. Each dot is an agent; its colour shows its lineage (first ancestor), a white ring means it knows the poison.",
+durum:"Status: {d} · last update {z} · {n} runs",DUR:{tamamlandi:"completed",durduruldu:"stopped"},
+th:["Arm","Runs","Population","Poison takes %","Mean lifespan","Tasted poison %","Generations","Temperature gene","Agreement with table %","Model calls"],
+yok:"extinct (avg. turn {t})",yokN:"{n} extinct",yarim:"{n} unfinished",dogustan:"innate",
+tabloNot:"Population: average number of agents over the second half of the run (± spread between seeds). Poison takes %: how many of every 100 resources taken were poisonous. Mean lifespan: in turns. Tasted poison %: share of the population that took poison at least once (in arms with memory this means it knows the poison; memory-less agents may taste it but can't use it). Generations: length of the longest lineage chain. Temperature gene: near 0 = picks the brain's strongest suggestion, near 1 = picks almost at random (it does nothing in rule-based arms and only drifts). Agreement with table: how often the model's first choice matched the simple experience-table rule. In the “steady” arm the temperature gene is fixed at 0.05: the agent always follows the model's top suggestion.",
+G:[["Population","average number of agents"],["Poison take rate (%)","how many of every 100 resources taken were poisonous"],["Share that tasted poison (%)","in arms with memory: agents whose own table says 3 is poisonous"],["Temperature gene","population average; which way does evolution push it?"]],
+yukleniyor:"Loading: {a} …",yuklenmedi:"Could not load recording: {a}",tohum:"seed",yokOldu:" (extinct)",yarimK:" (unfinished)",canliDunya:"● Live world",canli:"live",
+bilgi:"turn <b>{t}</b> · population <b>{n}</b> · knows the poison <b>{b}</b><br>living lineages <b>{s}</b> · furthest generation <b>{k}</b>",
+uzun:"A single world with the same rules (LLM + notes + inheritance, seed {s}) was run much longer: {t} turns{y}. Average population in the second half {n}, poison take rate {z}%. The temperature gene started at {g0} and ended at {g1}. {k} generations passed; {c} of the 40 starting lineages are still alive.",uzunY:" (stopped when time ran out)",
+AD:{R:"Random",G:"Greedy (naive)",T:"Experience table",TM:"Table + inheritance",K:"Oracle (knows the rule)",L0:"LLM, no memory",L1:"LLM + experience notes",L2:"LLM + notes + inheritance",L2K:"LLM + notes + inheritance, steady",L2U:"LLM + notes + inheritance, long run",Q0:"Qwen3.8-27B-pi, no memory",Q2:"Qwen3.8-27B-pi + notes + inheritance",I2:"Two brains (d1 + 27B-pi advisor)"}},
+tr:{baslik:"Ajan Dünyası",title:"Ajan Dünyası – LLM'li Game of Life",bekle:"Veri bekleniyor… (kayit/ozet.js bulunamadıysa deney henüz başlamamıştır)",
+neH:"Bu nedir?",
+ne1:"32×32 karelik, kenarları birbirine bağlı bir dünya. İki tepede kaynak çoğalır; her ajan her turda ya durduğu karedeki kaynağı alır ya da boş bir komşu kareye geçer. Her tur 1 enerji harcanır. Enerjisi biten ölür; enerjisi 40’ı bulan bölünür ve yavrusuna enerjisinin yarısını verir.",
+ne2:"<b>Gizli kural:</b> miktarı tam <b>3</b> olan kaynak zehirlidir (<span class=ceza>−10</span> enerji). Bunu ajanlara kimse söylemez; ancak deneyerek öğrenirler. Her ajan, aldığı kaynakların sonucunu kendi <i>tecrübe tablosuna</i> yazar.",
+ne3:"Kollar aynı dünyayı farklı beyinlerle oynar. Modelsiz kollar basit bir kuralla, LLM kolları bilgisayardaki küçük karar modeliyle (<span class=model>d1-2B</span>) hareket eder; modele her kararda durum ve varsa tecrübe notları metin olarak verilir. “Miras” olan kollarda yavru, ebeveyninin tecrübe tablosunu devralır.",
+bulguH:"Bulgular",tabloH:"Kolların karşılaştırması",zamanH:"Zaman içinde",zamanNot:"Her çizgi, o kolun tohumlarının (aynı deneyin farklı zarlarla tekrarı) ortalamasıdır. Yatay eksen: tur.",
+uzunH:"Uzun koşu",izleH:"Dünyayı izle",yavas:"yavaş",normal:"normal",hizli:"hızlı",oynat:"▶ Oynat",durdur:"❚❚ Durdur",sec:"Kayıt seçin.",
+izleNot:"Kare rengi kaynak miktarını gösterir (koyu = boş, parlak yeşil = bol). <span style=color:#f85149>Kırmızı</span> kareler o anda zehirli miktardadır. Her nokta bir ajandır; rengi soyunu (ilk atasını), beyaz halkası zehri bildiğini gösterir.",
+durum:"Durum: {d} · son güncelleme {z} · {n} koşu",DUR:{tamamlandi:"tamamlandı",durduruldu:"durduruldu"},
+th:["Kol","Koşu","Nüfus","Zehir alma %","Ort. ömür","Zehri tatmış %","Kuşak","Sıcaklık geni","Tabloyla uyum %","Model çağrısı"],
+yok:"yok oldu (ort. {t}. tur)",yokN:"{n} yok oldu",yarim:"{n} yarım",dogustan:"doğuştan",
+tabloNot:"Nüfus: koşunun ikinci yarısındaki ortalama ajan sayısı (± tohumlar arası oynama). Zehir alma %: alınan her 100 kaynaktan kaçı zehirliydi. Ort. ömür: tur cinsinden. Zehri tatmış %: nüfusun yüzde kaçı en az bir kez zehir almış (hafızalı kollarda bu, zehri bildiği anlamına gelir; hafızasız kollarda ajan tatsa da bunu kullanamaz). Kuşak: en uzun soy zincirinde kaç nesil geçti. Sıcaklık geni: 0’a yakın = beynin en güçlü önerisini seçer, 1’e yakın = zar atar gibi seçer (modelsiz kollarda işlevi yoktur, yalnızca sürüklenir). Tabloyla uyum: modelin ilk tercihi, basit tecrübe tablosu kuralının seçimiyle yüzde kaç örtüştü. “Kararlı” kolda sıcaklık geni 0,05’e sabitlenmiştir: ajan hep modelin en güçlü önerisini uygular.",
+G:[["Nüfus","ortalama ajan sayısı"],["Zehir alma oranı (%)","alınan her 100 kaynaktan kaçı zehirliydi"],["Zehri tatmış olanların payı (%)","hafızalı kollarda: 3’ün zehirli olduğunu kendi tablosundan bilenler"],["Sıcaklık geni","nüfustaki ortalama; evrim bu geni hangi yöne itiyor?"]],
+yukleniyor:"Yükleniyor: {a} …",yuklenmedi:"Kayıt yüklenemedi: {a}",tohum:"tohum",yokOldu:" (yok oldu)",yarimK:" (yarım)",canliDunya:"● Canlı dünya",canli:"canlı",
+bilgi:"tur <b>{t}</b> · nüfus <b>{n}</b> · zehri bilen <b>{b}</b><br>yaşayan soy <b>{s}</b> · en ileri kuşak <b>{k}</b>",
+uzun:"Aynı kurallarla tek bir dünya (LLM + notlar + miras, tohum {s}) çok daha uzun çalıştırıldı: {t} tur{y}. Son yarıda ortalama nüfus {n}, zehir alma %{z}. Sıcaklık geni {g0} ile başladı, sonunda {g1} oldu. {k} kuşak geçti; başlangıçtaki 40 soydan {c} tanesi yaşıyor.",uzunY:" (süre dolunca durduruldu)",
+AD:{R:"Rastgele",G:"Açgözlü (saf)",T:"Tecrübe tablosu",TM:"Tablo + miras",K:"Kâhin (kuralı bilir)",L0:"LLM, hafızasız",L1:"LLM + tecrübe notları",L2:"LLM + notlar + miras",L2K:"LLM + notlar + miras, kararlı",L2U:"LLM + notlar + miras, uzun koşu",Q0:"Qwen3.8-27B-pi, hafızasız",Q2:"Qwen3.8-27B-pi + notlar + miras",I2:"İki beyin (d1 + 27B-pi danışman)"}}};
+var DIL="en";
+(function(){var q=new URLSearchParams(location.search).get("lang");if(q==="tr"||q==="en"){DIL=q;return}
+  try{var s=localStorage.getItem("ajan_dil");if(s==="tr"||s==="en")DIL=s}catch(e){}})();
+function M(){return METIN[DIL]}
+function fmt(s,o){return s.replace(/\{(\w+)\}/g,function(_,k){return k in o?o[k]:""})}
+function LOC(){return DIL==="tr"?"tr-TR":"en-US"}
 var SIRA=["R","G","T","TM","K","L0","L1","L2","L2K","Q0","Q2","I2"];
 var RENK={R:"#8b949e",G:"#f0883e",T:"#58a6ff",TM:"#3fb950",K:"#d2a8ff",L0:"#ff7b72",L1:"#e3b341",L2:"#76e3ea",L2K:"#f778ba",L2U:"#76e3ea",Q0:"#ffa198",Q2:"#ffffff",I2:"#a5d6ff"};
-var AD={R:"Rastgele",G:"Açgözlü (saf)",T:"Tecrübe tablosu",TM:"Tablo + miras",K:"Kâhin (kuralı bilir)",L0:"LLM, hafızasız",L1:"LLM + tecrübe notları",L2:"LLM + notlar + miras",L2K:"LLM + notlar + miras, kararlı",L2U:"LLM + notlar + miras, uzun koşu",Q0:"Qwen3.8-27B-pi, hafızasız",Q2:"Qwen3.8-27B-pi + notlar + miras",I2:"İki beyin (d1 + 27B-pi danışman)"};
-var V=null,SER={},acik={},KR=null,kareNo=0,zamanlayici=null,TUZAK=[3];
+var V=null,SER={},acik={},KR=null,kareNo=0,zamanlayici=null,TUZAK=[3],BH={};
 function $(i){return document.getElementById(i)}
 function ort(a){return a.length?a.reduce(function(x,y){return x+y},0)/a.length:0}
 function ss(a){var m=ort(a);return a.length<2?0:Math.sqrt(ort(a.map(function(x){return(x-m)*(x-m)})))}
-function f1(x){return(Math.round(x*10)/10).toLocaleString("tr-TR")}
+function f1(x){return(Math.round(x*10)/10).toLocaleString(LOC())}
+function f2(x){var s=x.toFixed(2);return DIL==="tr"?s.replace(".",","):s}
+
+function sabitMetin(){var m=M();document.documentElement.lang=DIL;document.title=m.title;
+  Array.prototype.forEach.call(document.querySelectorAll("[data-t]"),function(e){var k=e.getAttribute("data-t");if(k in m)e.innerHTML=m[k]});
+  Array.prototype.forEach.call(document.querySelectorAll(".dil"),function(b){b.classList.toggle("secili",b.getAttribute("data-dil")===DIL)});
+  $("oynat").textContent=zamanlayici?m.durdur:m.oynat;
+  if(!V)$("durum").textContent=m.bekle;if(!KR)$("bilgi").textContent=m.sec}
+function dilSec(d){DIL=d;try{localStorage.setItem("ajan_dil",d)}catch(e){}
+  sabitMetin();if(V)ciz_hepsi();bulguYaz();if(KR)kareCiz()}
+Array.prototype.forEach.call(document.querySelectorAll(".dil"),function(b){b.onclick=function(){dilSec(b.getAttribute("data-dil"))}});
 
 function OZET(v){
   V=v;v.kol={};
   v.kosular.forEach(function(k){(v.kol[k.kol]=v.kol[k.kol]||[]).push(k)});
   TUZAK=Object.keys(v.ayar.sonuc).map(Number);
-  $("durum").textContent="Durum: "+v.durum+" · son güncelleme "+v.zaman+" · "+v.kosular.length+" koşu · yenilemek için F5";
-  $("ceza").textContent=String(v.ayar.sonuc[TUZAK[0]]).replace("-","−");
-  $("model").textContent=v.model.replace(".gguf","");
   SIRA.forEach(function(k){if(v.kol[k]){SER[k]=kolSerisi(k);if(!(k in acik))acik[k]=k!=="R"}});
-  tablo();kolSecici();grafikler();kosuListesi();if(v.kol.L2U){SER.L2U=kolSerisi("L2U");uzun()}
+  if(v.kol.L2U)SER.L2U=kolSerisi("L2U");
+  ciz_hepsi();kosuListesi(true);
 }
-function BULGULAR(h){$("bulguicerik").innerHTML=h;$("bulgu").hidden=false}
+function ciz_hepsi(){var m=M(),v=V;
+  $("durum").textContent=fmt(m.durum,{d:m.DUR[v.durum]||v.durum,z:v.zaman,n:v.kosular.length});
+  Array.prototype.forEach.call(document.querySelectorAll(".ceza"),function(e){e.textContent=String(v.ayar.sonuc[TUZAK[0]]).replace("-","−")});
+  Array.prototype.forEach.call(document.querySelectorAll(".model"),function(e){e.textContent=v.model.replace(".gguf","")});
+  tablo();kolSecici();grafikler();kosuListesi(false);if(v.kol.L2U)uzun()}
+function BULGULAR(h){BH.tr=h;bulguYaz()}
+function BULGULAR_EN(h){BH.en=h;bulguYaz()}
+function bulguYaz(){var h=BH[DIL]||BH.en||BH.tr;if(!h)return;$("bulguicerik").innerHTML=h;$("bulgu").hidden=false}
 
-function tablo(){
-  var h="<table><tr><th>Kol</th><th>Koşu</th><th>Nüfus</th><th>Zehir alma %</th><th>Ort. ömür</th><th>Zehri tatmış %</th><th>Kuşak</th><th>Sıcaklık geni</th><th>Tabloyla uyum %</th><th>Model çağrısı</th></tr>";
+function tablo(){var m=M();
+  var h="<table><tr>"+m.th.map(function(x){return"<th>"+x+"</th>"}).join("")+"</tr>";
   SIRA.forEach(function(k){var r=V.kol[k];if(!r)return;
     var o=function(a){return r.map(function(x){return x.ozet[a]})};
     var yok=r.filter(function(x){return x.ozet.yok}),yarim=r.filter(function(x){return!x.bitti&&!x.ozet.yok}).length;
     var nuf=r.map(function(x){return x.ozet.yok?0:x.ozet.nufus});
     var llm=ort(r.map(function(x){return x.olcum.llm}));
     var uy=llm?f1(100*ort(r.map(function(x){return x.olcum.uyum}))/llm):"–";
-    var nufus=yok.length===r.length?"yok oldu (ort. "+Math.round(ort(yok.map(function(x){return x.ozet.yok})))+". tur)":f1(ort(nuf))+" ± "+f1(ss(nuf))+(yok.length?" ("+yok.length+" yok oldu)":"");
-    h+="<tr><td><span class=nokta style=background:"+RENK[k]+"></span>"+AD[k]+"</td><td>"+r.length+(yarim?" ("+yarim+" yarım)":"")+"</td><td>"+nufus+"</td><td>"+f1(ort(o("zehir_yuzde")))+"</td><td>"+f1(ort(o("omur")))+"</td><td>"+(k==="K"?"doğuştan":f1(ort(o("bilen"))))+"</td><td>"+f1(ort(o("kusak")))+"</td><td>"+ort(o("temp")).toFixed(2)+"</td><td>"+uy+"</td><td>"+(llm?Math.round(llm).toLocaleString("tr-TR"):"–")+"</td></tr>"});
+    var nufus=yok.length===r.length?fmt(m.yok,{t:Math.round(ort(yok.map(function(x){return x.ozet.yok})))}):f1(ort(nuf))+" ± "+f1(ss(nuf))+(yok.length?" ("+fmt(m.yokN,{n:yok.length})+")":"");
+    h+="<tr><td><span class=nokta style=background:"+RENK[k]+"></span>"+m.AD[k]+"</td><td>"+r.length+(yarim?" ("+fmt(m.yarim,{n:yarim})+")":"")+"</td><td>"+nufus+"</td><td>"+f1(ort(o("zehir_yuzde")))+"</td><td>"+f1(ort(o("omur")))+"</td><td>"+(k==="K"?m.dogustan:f1(ort(o("bilen"))))+"</td><td>"+f1(ort(o("kusak")))+"</td><td>"+f2(ort(o("temp")))+"</td><td>"+uy+"</td><td>"+(llm?Math.round(llm).toLocaleString(LOC()):"–")+"</td></tr>"});
   $("tablo").innerHTML=h+"</table>";
-  $("tablonot").textContent="Nüfus: koşunun ikinci yarısındaki ortalama ajan sayısı (± tohumlar arası oynama). Zehir alma %: alınan her 100 kaynaktan kaçı zehirliydi. Ort. ömür: tur cinsinden. Zehri tatmış %: nüfusun yüzde kaçı en az bir kez zehir almış (hafızalı kollarda bu, zehri bildiği anlamına gelir; hafızasız kollarda ajan tatsa da bunu kullanamaz). Kuşak: en uzun soy zincirinde kaç nesil geçti. Sıcaklık geni: 0’a yakın = beynin en güçlü önerisini seçer, 1’e yakın = zar atar gibi seçer (modelsiz kollarda işlevi yoktur, yalnızca sürüklenir). Tabloyla uyum: modelin ilk tercihi, basit tecrübe tablosu kuralının seçimiyle yüzde kaç örtüştü. “Kararlı” kolda sıcaklık geni 0,05’e sabitlenmiştir: ajan hep modelin en güçlü önerisini uygular.";
+  $("tablonot").textContent=m.tabloNot;
 }
-function kolSecici(){var h="";
-  SIRA.forEach(function(k){if(V.kol[k])h+="<label><input type=checkbox data-k="+k+(acik[k]?" checked":"")+"> <span class=nokta style=background:"+RENK[k]+"></span>"+AD[k]+"</label>"});
+function kolSecici(){var h="",m=M();
+  SIRA.forEach(function(k){if(V.kol[k])h+="<label><input type=checkbox data-k="+k+(acik[k]?" checked":"")+"> <span class=nokta style=background:"+RENK[k]+"></span>"+m.AD[k]+"</label>"});
   $("kollar").innerHTML=h;
   Array.prototype.forEach.call($("kollar").querySelectorAll("input"),function(e){e.onchange=function(){acik[e.getAttribute("data-k")]=e.checked;grafikler()}})}
 function kolSerisi(k){var r=V.kol[k],n=0,out=[];r.forEach(function(x){n=Math.max(n,x.seri.length)});
@@ -107,13 +170,13 @@ function kolSerisi(k){var r=V.kol[k],n=0,out=[];r.forEach(function(x){n=Math.max
       b.c++;b.nufus+=s[1];b.alim+=s[5];b.zehir+=s[6];b.bilen+=s[10];if(s[1]>0){b.temp+=s[9];b.m++}});
     if(!b.c)break;b.nufus/=b.c;b.bilen/=b.c;b.temp=b.m?b.temp/b.m:null;out.push(b)}
   return out}
-var GRAFIK=[
-["Nüfus","ortalama ajan sayısı",function(b){return b.nufus}],
-["Zehir alma oranı (%)","alınan her 100 kaynaktan kaçı zehirliydi",function(b,i,a){var z=0,t=0;for(var j=Math.max(0,i-2);j<=Math.min(a.length-1,i+2);j++){z+=a[j].zehir;t+=a[j].alim}return t?100*z/t:null}],
-["Zehri tatmış olanların payı (%)","hafızalı kollarda: 3’ün zehirli olduğunu kendi tablosundan bilenler",function(b){return b.nufus?100*b.bilen/b.nufus:null}],
-["Sıcaklık geni","nüfustaki ortalama; evrim bu geni hangi yöne itiyor?",function(b){return b.temp}]];
-function grafikler(){var kap=$("grafikler");kap.innerHTML="";
-  GRAFIK.forEach(function(q){var d=document.createElement("div");d.className="grafik";d.innerHTML="<b>"+q[0]+"</b><small>"+q[1]+"</small><canvas></canvas>";kap.appendChild(d);ciz(d.querySelector("canvas"),q[2])})}
+var GFN=[function(b){return b.nufus},
+function(b,i,a){var z=0,t=0;for(var j=Math.max(0,i-2);j<=Math.min(a.length-1,i+2);j++){z+=a[j].zehir;t+=a[j].alim}return t?100*z/t:null},
+function(b){return b.nufus?100*b.bilen/b.nufus:null},
+function(b){return b.temp}];
+function grafikKutu(kap,kollar,tmax){kap.innerHTML="";var m=M();
+  GFN.forEach(function(fn,i){var d=document.createElement("div");d.className="grafik";d.innerHTML="<b>"+m.G[i][0]+"</b><small>"+m.G[i][1]+"</small><canvas></canvas>";kap.appendChild(d);ciz(d.querySelector("canvas"),fn,kollar,tmax)})}
+function grafikler(){grafikKutu($("grafikler"))}
 function ciz(c,fn,kollar,tmax){
   var dpr=window.devicePixelRatio||1,W=c.clientWidth||520,H=230;c.width=W*dpr;c.height=H*dpr;c.style.height=H+"px";
   var g=c.getContext("2d");g.scale(dpr,dpr);
@@ -124,24 +187,26 @@ function ciz(c,fn,kollar,tmax){
   mx=mx||1;var us=Math.pow(10,Math.floor(Math.log(mx)/Math.LN10)),o=mx/us,adim=o<=2?us/2:o<=5?us:us*2;mx=Math.ceil(mx/adim-1e-9)*adim;
   var tm=tmax||V.tur,X=function(t){return L+(W-L-R)*t/tm},Y=function(v){return T+(H-T-B)*(1-v/mx)};
   g.font="11px Segoe UI";g.fillStyle="#8b949e";g.strokeStyle="#30363d";g.lineWidth=1;
-  for(var v=0;v<=mx+1e-9;v+=adim){g.beginPath();g.moveTo(L,Y(v));g.lineTo(W-R,Y(v));g.stroke();g.textAlign="right";g.fillText(String(+v.toFixed(2)).replace(".",","),L-6,Y(v)+4)}
+  for(var v=0;v<=mx+1e-9;v+=adim){g.beginPath();g.moveTo(L,Y(v));g.lineTo(W-R,Y(v));g.stroke();g.textAlign="right";var e=String(+v.toFixed(2));g.fillText(DIL==="tr"?e.replace(".",","):e,L-6,Y(v)+4)}
   g.textAlign="center";for(var t=0;t<=tm;t+=tm/5)g.fillText(Math.round(t),X(t),H-6);
   cizgiler.forEach(function(q){g.strokeStyle=RENK[q[0]];g.lineWidth=2;g.beginPath();
     q[1].forEach(function(p,i){if(i)g.lineTo(X(p[0]),Y(p[1]));else g.moveTo(X(p[0]),Y(p[1]))});g.stroke()})}
-function kosuListesi(){var s=$("kosu"),onceki=s.value;s.innerHTML="";
+function kosuListesi(ilk){var s=$("kosu"),onceki=ilk?"":s.value,m=M();s.innerHTML="";
+  if(onceki==="canli"||(ilk&&location.hash==="#canli")){var c=document.createElement("option");c.value="canli";c.textContent=m.canliDunya;s.appendChild(c)}
   var l=V.kosular.filter(function(k){return k.kare});
   l.sort(function(a,b){return SIRA.indexOf(b.kol)-SIRA.indexOf(a.kol)||a.tohum-b.tohum});
-  l.forEach(function(k){var o=document.createElement("option");o.value=k.ad;o.textContent=AD[k.kol]+" · tohum "+k.tohum+(k.ozet.yok?" (yok oldu)":k.bitti?"":" (yarım)");s.appendChild(o)});
+  l.forEach(function(k){var o=document.createElement("option");o.value=k.ad;o.textContent=m.AD[k.kol]+" · "+m.tohum+" "+k.tohum+(k.ozet.yok?m.yokOldu:k.bitti?"":m.yarimK);s.appendChild(o)});
   s.onchange=function(){yukle(s.value)};
+  if(!ilk){if(onceki)s.value=onceki;return}
   var q=new URLSearchParams(location.search);if(!onceki&&q.get("kosu"))onceki=q.get("kosu");
   if(l.length&&location.hash!=="#canli"){if(onceki)s.value=onceki;yukle(s.value)}}
 function yukle(ad){if(ad==="canli"){canliAc();return}
-  dur();$("bilgi").textContent="Yükleniyor: "+ad+" …";var e=document.createElement("script");e.src="kayit/"+ad+"/kare.js";
-  e.onerror=function(){$("bilgi").textContent="Kayıt yüklenemedi: "+ad};document.body.appendChild(e)}
+  dur();$("bilgi").textContent=fmt(M().yukleniyor,{a:ad});var e=document.createElement("script");e.src="kayit/"+ad+"/kare.js";
+  e.onerror=function(){$("bilgi").textContent=fmt(M().yuklenmedi,{a:ad})};document.body.appendChild(e)}
 function KARE(v){if(v.canli){if($("kosu").value!=="canli")return;KR=v;kareNo=v.kare.length-1;$("kaydir").max=kareNo;$("kaydir").value=kareNo;kareCiz();return}
   KR=v;kareNo=0;var qt=+new URLSearchParams(location.search).get("tur");if(qt){for(var i=0;i<v.kare.length;i++)if(v.kare[i][0]<=qt)kareNo=i}
   $("kaydir").max=v.kare.length-1;$("kaydir").value=kareNo;kareCiz()}
-function kareCiz(){if(!KR)return;
+function kareCiz(){if(!KR)return;var m=M();
   var k=KR.kare[kareNo],c=$("dunya"),g=c.getContext("2d"),W=KR.W,h=c.width/W,res=k[1],a=k[2],bilen=0,soy={},kus=0;
   g.fillStyle="#0d1117";g.fillRect(0,0,c.width,c.height);
   for(var i=0;i<res.length;i++){var r=res.charCodeAt(i)-48;
@@ -152,31 +217,32 @@ function kareCiz(){if(!KR)return;
     g.fillStyle="hsl("+(a[j+3]*137.5%360)+",90%,64%)";g.fill();
     if(a[j+5]){g.lineWidth=1.6;g.strokeStyle="#fff";g.stroke();bilen++}
     soy[a[j+3]]=1;kus=Math.max(kus,a[j+4])}
-  $("bilgi").innerHTML="tur <b>"+k[0]+"</b> · nüfus <b>"+a.length/6+"</b> · zehri bilen <b>"+bilen+"</b><br>yaşayan soy <b>"+Object.keys(soy).length+"</b> · en ileri kuşak <b>"+kus+"</b>"+(KR.canli?"<br><b style=color:#f85149>● canlı</b> · "+AD[KR.kol]+" · tohum "+KR.tohum:"")}
-function dur(){clearInterval(zamanlayici);zamanlayici=null;$("oynat").textContent="▶ Oynat"}
+  $("bilgi").innerHTML=fmt(m.bilgi,{t:k[0],n:a.length/6,b:bilen,s:Object.keys(soy).length,k:kus})+(KR.canli?"<br><b style=color:#f85149>● "+m.canli+"</b> · "+m.AD[KR.kol]+" · "+m.tohum+" "+KR.tohum:"")}
+function dur(){clearInterval(zamanlayici);zamanlayici=null;$("oynat").textContent=M().oynat}
 function oynat(){if(zamanlayici){dur();return}
   if(KR&&kareNo>=KR.kare.length-1)kareNo=0;
-  $("oynat").textContent="❚❚ Durdur";
+  $("oynat").textContent=M().durdur;
   zamanlayici=setInterval(function(){if(!KR)return;kareNo++;if(kareNo>=KR.kare.length){kareNo=KR.kare.length-1;dur()}$("kaydir").value=kareNo;kareCiz()},1000/+$("hiz").value)}
 $("oynat").onclick=oynat;
 $("hiz").onchange=function(){if(zamanlayici){dur();oynat()}};
 $("kaydir").oninput=function(){kareNo=+this.value;kareCiz()};
-function uzun(){var r=V.kol.L2U[0],s=r.seri,kap=$("uzungrafik"),v=function(x){return x.toFixed(2).replace(".",",")};$("uzun").hidden=false;
-  $("uzunnot").textContent="Aynı kurallarla tek bir dünya (LLM + notlar + miras, tohum "+r.tohum+") çok daha uzun çalıştırıldı: "+r.tur.toLocaleString("tr-TR")+" tur"+(r.bitti?"":" (süre dolunca durduruldu)")+". Son yarıda ortalama nüfus "+f1(r.ozet.nufus)+", zehir alma %"+f1(r.ozet.zehir_yuzde2)+". Sıcaklık geni "+v(s[0][9])+" ile başladı, sonunda "+v(s[s.length-1][9])+" oldu. "+r.ozet.kusak+" kuşak geçti; başlangıçtaki 40 soydan "+r.ozet.soy+" tanesi yaşıyor.";
-  kap.innerHTML="";
-  GRAFIK.forEach(function(q){var d=document.createElement("div");d.className="grafik";d.innerHTML="<b>"+q[0]+"</b><small>"+q[1]+"</small><canvas></canvas>";kap.appendChild(d);ciz(d.querySelector("canvas"),q[2],["L2U"],r.tur)})}
+function uzun(){var m=M(),r=V.kol.L2U[0],s=r.seri;$("uzun").hidden=false;
+  $("uzunnot").textContent=fmt(m.uzun,{s:r.tohum,t:r.tur.toLocaleString(LOC()),y:r.bitti?"":m.uzunY,n:f1(r.ozet.nufus),z:f1(r.ozet.zehir_yuzde2),g0:f2(s[0][9]),g1:f2(s[s.length-1][9]),k:r.ozet.kusak,c:r.ozet.soy});
+  grafikKutu($("uzungrafik"),["L2U"],r.tur)}
 var canliZ=null;
 function canliAc(){dur();var s=$("kosu");
-  if(!s.querySelector("option[value=canli]")){var o=document.createElement("option");o.value="canli";o.textContent="● Canlı dünya";s.insertBefore(o,s.firstChild)}
+  if(!s.querySelector("option[value=canli]")){var o=document.createElement("option");o.value="canli";o.textContent=M().canliDunya;s.insertBefore(o,s.firstChild)}
   s.value="canli";s.onchange=function(){yukle(s.value)};clearInterval(canliZ);
   canliZ=setInterval(function(){if($("kosu").value!=="canli"){clearInterval(canliZ);return}
     var e=document.createElement("script");e.src="kayit/canli/kare.js?"+Date.now();e.onload=e.onerror=function(){e.remove()};document.body.appendChild(e)},1000)}
 if(location.hash==="#canli")window.addEventListener("load",function(){canliAc();$("dunya").scrollIntoView()});
 window.onresize=function(){if(V){grafikler();if(V.kol.L2U)uzun()}};
+sabitMetin();
 </script>
 <script>(function(){var b=new URLSearchParams(location.search).get("bolum");if(!b)return;var hedef=document.getElementById(b);
 Array.prototype.forEach.call(document.querySelectorAll("main>section"),function(s){if(!s.contains(hedef))s.style.display="none"});})();</script>
 <script src="kayit/ozet.js"></script>
 <script src="kayit/bulgular.js"></script>
+<script src="kayit/bulgular_en.js"></script>
 </body>
 </html>

@@ -4,6 +4,8 @@ A Conway-style grid world whose inhabitants are played by a **small local langua
 
 The default brain is **[Liquid AI d1-2B](https://huggingface.co/LiquidAI/d1-2B-GGUF)**, a 1.9B decision model built on **LFM3-VL-2B**. It answers a typed multiple-choice question in a single forward pass (no text generation) through llama.cpp's `/v1/systemone` endpoint, so one consumer GPU can drive a whole population: tens of thousands of decisions per run, hundreds of thousands in an overnight run.
 
+**Live viewer (English / Türkçe):** https://erenciracioglu-dotcom.github.io/ajan-dunyasi/ — results table, charts, findings and playable recordings of the runs.
+
 ![World viewer](docs/world_viewer.png)
 
 *A run with the LLM brain plus experience notes plus inheritance. Square brightness = resource amount, red = poisonous right now, each dot is an agent (colour = lineage, white ring = knows the poison).*
@@ -154,7 +156,7 @@ On an RTX 5080 laptop GPU a 1500-turn LLM run takes 8–20 minutes (about 70k mo
 | `bench/sinav_kos.py`, `bench/beyinler.py`, `bench/tara.py` | exam runner, model adapters, model sweep |
 | `kayit/` | recorded runs (`sonuc.json` for each, `kare.js` frames for the ones in the viewer) |
 
-Code comments and the viewer are in Turkish.
+The viewer opens in English and has a Türkçe switch (top right; `?lang=tr` also works). Code comments are in Turkish.
 
 ---
 
