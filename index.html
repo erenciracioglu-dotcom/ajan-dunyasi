@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<title>Ajan Dünyası v0</title>
+<style>
+:root{--bg:#0d1117;--kart:#161b22;--cizgi:#30363d;--yazi:#e6edf3;--soluk:#8b949e;--vurgu:#f0b429}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--yazi);font:15px/1.55 "Segoe UI",system-ui,sans-serif}
+header{padding:22px 28px 12px;border-bottom:1px solid var(--cizgi)}
+h1{margin:0;font-size:26px;letter-spacing:.5px}
+h1 span{color:var(--vurgu)}
+h2{font-size:17px;margin:0 0 10px;color:var(--vurgu);font-weight:600}
+#durum{color:var(--soluk);font-size:13px;margin-top:4px}
+main{max-width:1180px;margin:0 auto;padding:18px 20px 60px;display:grid;gap:18px}
+section{background:var(--kart);border:1px solid var(--cizgi);border-radius:10px;padding:16px 18px;min-width:0}
+table{border-collapse:collapse;width:100%;font-size:14px}
+th,td{padding:6px 8px;text-align:right;border-bottom:1px solid var(--cizgi);white-space:nowrap}
+th{color:var(--soluk);font-weight:500;font-size:12px}
+td:first-child,th:first-child{text-align:left}
+.tasma{overflow-x:auto}
+.nokta{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:7px}
+.izgara{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.grafik b{font-size:14px;font-weight:600}
+.grafik small{color:var(--soluk);display:block;font-size:12px;margin-bottom:4px}
+canvas{display:block;max-width:100%}
+.grafik canvas{width:100%}
+.sahne{display:grid;grid-template-columns:auto minmax(0,1fr);gap:18px;align-items:start}
+.dugme,select{background:#21262d;color:var(--yazi);border:1px solid var(--cizgi);border-radius:6px;padding:6px 12px;font:inherit;cursor:pointer}
+.dugme:hover,select:hover{border-color:var(--vurgu)}
+input[type=range]{width:100%;accent-color:var(--vurgu);margin:12px 0 6px}
+.bilgi{font:13px/1.8 Consolas,monospace;color:var(--soluk)}
+.bilgi b{color:var(--yazi)}
+.kollar{margin-bottom:10px}
+.kollar label{margin-right:14px;font-size:13px;cursor:pointer;white-space:nowrap}
+p{margin:6px 0;color:#c9d1d9}
+.not{color:var(--soluk);font-size:13px}
+#bulguicerik li{margin:5px 0}
+@media(max-width:900px){.izgara,.sahne{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+<header><h1>Ajan Dünyası <span>v0</span></h1><div id="durum">Veri bekleniyor… (kayit/ozet.js bulunamadıysa deney henüz başlamamıştır)</div></header>
+<main>
+<section><h2>Bu nedir?</h2>
+<p>32×32 karelik, kenarları birbirine bağlı bir dünya. İki tepede kaynak çoğalır; her ajan her turda ya durduğu karedeki kaynağı alır ya da boş bir komşu kareye geçer. Her tur 1 enerji harcanır. Enerjisi biten ölür; enerjisi 40’ı bulan bölünür ve yavrusuna enerjisinin yarısını verir.</p>
+<p><b>Gizli kural:</b> miktarı tam <b>3</b> olan kaynak zehirlidir (<span id="ceza">−10</span> enerji). Bunu ajanlara kimse söylemez; ancak deneyerek öğrenirler. Her ajan, aldığı kaynakların sonucunu kendi <i>tecrübe tablosuna</i> yazar.</p>
+<p class="not">Kollar aynı dünyayı farklı beyinlerle oynar. Modelsiz kollar basit bir kuralla, LLM kolları bilgisayardaki küçük karar modeliyle (<span id="model">d1-2B</span>) hareket eder; modele her kararda durum ve varsa tecrübe notları metin olarak verilir. “Miras” olan kollarda yavru, ebeveyninin tecrübe tablosunu devralır.</p>
+</section>
+<section id="bulgu" hidden><h2>Bulgular</h2><div id="bulguicerik"></div></section>
+<section><h2>Kolların karşılaştırması</h2><div class="tasma" id="tablo"></div><p class="not" id="tablonot"></p></section>
+<section><h2>Zaman içinde</h2><div class="kollar" id="kollar"></div><div class="izgara" id="grafikler"></div>
+<p class="not">Her çizgi, o kolun tohumlarının (aynı deneyin farklı zarlarla tekrarı) ortalamasıdır. Yatay eksen: tur.</p></section>
+<section id="uzun" hidden><h2>Uzun koşu</h2><p id="uzunnot"></p><div class="izgara" id="uzungrafik"></div></section>
+<section><h2>Dünyayı izle</h2>
+<div class="sahne"><canvas id="dunya" width="544" height="544"></canvas>
+<div><select id="kosu"></select> <button class="dugme" id="oynat">▶ Oynat</button>
+<select id="hiz"><option value="3">yavaş</option><option value="10" selected>normal</option><option value="40">hızlı</option></select>
+<input type="range" id="kaydir" min="0" max="0" value="0">
+<div class="bilgi" id="bilgi">Kayıt seçin.</div>
+<p class="not">Kare rengi kaynak miktarını gösterir (koyu = boş, parlak yeşil = bol). <span style="color:#f85149">Kırmızı</span> kareler o anda zehirli miktardadır. Her nokta bir ajandır; rengi soyunu (ilk atasını), beyaz halkası zehri bildiğini gösterir.</p></div></div>
+</section>
+</main>
+<script>
+var SIRA=["R","G","T","TM","K","L0","L1","L2","L2K","Q0","Q2","I2"];
+var RENK={R:"#8b949e",G:"#f0883e",T:"#58a6ff",TM:"#3fb950",K:"#d2a8ff",L0:"#ff7b72",L1:"#e3b341",L2:"#76e3ea",L2K:"#f778ba",L2U:"#76e3ea",Q0:"#ffa198",Q2:"#ffffff",I2:"#a5d6ff"};
+var AD={R:"Rastgele",G:"Açgözlü (saf)",T:"Tecrübe tablosu",TM:"Tablo + miras",K:"Kâhin (kuralı bilir)",L0:"LLM, hafızasız",L1:"LLM + tecrübe notları",L2:"LLM + notlar + miras",L2K:"LLM + notlar + miras, kararlı",L2U:"LLM + notlar + miras, uzun koşu",Q0:"Qwen3.8-27B-pi, hafızasız",Q2:"Qwen3.8-27B-pi + notlar + miras",I2:"İki beyin (d1 + 27B-pi danışman)"};
+var V=null,SER={},acik={},KR=null,kareNo=0,zamanlayici=null,TUZAK=[3];
+function $(i){return document.getElementById(i)}
+function ort(a){return a.length?a.reduce(function(x,y){return x+y},0)/a.length:0}
+function ss(a){var m=ort(a);return a.length<2?0:Math.sqrt(ort(a.map(function(x){return(x-m)*(x-m)})))}
+function f1(x){return(Math.round(x*10)/10).toLocaleString("tr-TR")}
+
+function OZET(v){
+  V=v;v.kol={};
+  v.kosular.forEach(function(k){(v.kol[k.kol]=v.kol[k.kol]||[]).push(k)});
+  TUZAK=Object.keys(v.ayar.sonuc).map(Number);
+  $("durum").textContent="Durum: "+v.durum+" · son güncelleme "+v.zaman+" · "+v.kosular.length+" koşu · yenilemek için F5";
+  $("ceza").textContent=String(v.ayar.sonuc[TUZAK[0]]).replace("-","−");
+  $("model").textContent=v.model.replace(".gguf","");
+  SIRA.forEach(function(k){if(v.kol[k]){SER[k]=kolSerisi(k);if(!(k in acik))acik[k]=k!=="R"}});
+  tablo();kolSecici();grafikler();kosuListesi();if(v.kol.L2U){SER.L2U=kolSerisi("L2U");uzun()}
+}
+function BULGULAR(h){$("bulguicerik").innerHTML=h;$("bulgu").hidden=false}
+
+function tablo(){
+  var h="<table><tr><th>Kol</th><th>Koşu</th><th>Nüfus</th><th>Zehir alma %</th><th>Ort. ömür</th><th>Zehri tatmış %</th><th>Kuşak</th><th>Sıcaklık geni</th><th>Tabloyla uyum %</th><th>Model çağrısı</th></tr>";
+  SIRA.forEach(function(k){var r=V.kol[k];if(!r)return;
+    var o=function(a){return r.map(function(x){return x.ozet[a]})};
+    var yok=r.filter(function(x){return x.ozet.yok}),yarim=r.filter(function(x){return!x.bitti&&!x.ozet.yok}).length;
+    var nuf=r.map(function(x){return x.ozet.yok?0:x.ozet.nufus});
+    var llm=ort(r.map(function(x){return x.olcum.llm}));
+    var uy=llm?f1(100*ort(r.map(function(x){return x.olcum.uyum}))/llm):"–";
+    var nufus=yok.length===r.length?"yok oldu (ort. "+Math.round(ort(yok.map(function(x){return x.ozet.yok})))+". tur)":f1(ort(nuf))+" ± "+f1(ss(nuf))+(yok.length?" ("+yok.length+" yok oldu)":"");
+    h+="<tr><td><span class=nokta style=background:"+RENK[k]+"></span>"+AD[k]+"</td><td>"+r.length+(yarim?" ("+yarim+" yarım)":"")+"</td><td>"+nufus+"</td><td>"+f1(ort(o("zehir_yuzde")))+"</td><td>"+f1(ort(o("omur")))+"</td><td>"+(k==="K"?"doğuştan":f1(ort(o("bilen"))))+"</td><td>"+f1(ort(o("kusak")))+"</td><td>"+ort(o("temp")).toFixed(2)+"</td><td>"+uy+"</td><td>"+(llm?Math.round(llm).toLocaleString("tr-TR"):"–")+"</td></tr>"});
+  $("tablo").innerHTML=h+"</table>";
+  $("tablonot").textContent="Nüfus: koşunun ikinci yarısındaki ortalama ajan sayısı (± tohumlar arası oynama). Zehir alma %: alınan her 100 kaynaktan kaçı zehirliydi. Ort. ömür: tur cinsinden. Zehri tatmış %: nüfusun yüzde kaçı en az bir kez zehir almış (hafızalı kollarda bu, zehri bildiği anlamına gelir; hafızasız kollarda ajan tatsa da bunu kullanamaz). Kuşak: en uzun soy zincirinde kaç nesil geçti. Sıcaklık geni: 0’a yakın = beynin en güçlü önerisini seçer, 1’e yakın = zar atar gibi seçer (modelsiz kollarda işlevi yoktur, yalnızca sürüklenir). Tabloyla uyum: modelin ilk tercihi, basit tecrübe tablosu kuralının seçimiyle yüzde kaç örtüştü. “Kararlı” kolda sıcaklık geni 0,05’e sabitlenmiştir: ajan hep modelin en güçlü önerisini uygular.";
+}
+function kolSecici(){var h="";
+  SIRA.forEach(function(k){if(V.kol[k])h+="<label><input type=checkbox data-k="+k+(acik[k]?" checked":"")+"> <span class=nokta style=background:"+RENK[k]+"></span>"+AD[k]+"</label>"});
+  $("kollar").innerHTML=h;
+  Array.prototype.forEach.call($("kollar").querySelectorAll("input"),function(e){e.onchange=function(){acik[e.getAttribute("data-k")]=e.checked;grafikler()}})}
+function kolSerisi(k){var r=V.kol[k],n=0,out=[];r.forEach(function(x){n=Math.max(n,x.seri.length)});
+  if(r.some(function(x){return x.ozet.yok}))n=Math.max(n,Math.round(V.tur/10));
+  for(var i=0;i<n;i++){var b={t:(i+1)*10,nufus:0,alim:0,zehir:0,bilen:0,temp:0,c:0,m:0};
+    r.forEach(function(x){var s=x.seri[i];if(!s){if(x.ozet.yok)b.c++;return}
+      b.c++;b.nufus+=s[1];b.alim+=s[5];b.zehir+=s[6];b.bilen+=s[10];if(s[1]>0){b.temp+=s[9];b.m++}});
+    if(!b.c)break;b.nufus/=b.c;b.bilen/=b.c;b.temp=b.m?b.temp/b.m:null;out.push(b)}
+  return out}
+var GRAFIK=[
+["Nüfus","ortalama ajan sayısı",function(b){return b.nufus}],
+["Zehir alma oranı (%)","alınan her 100 kaynaktan kaçı zehirliydi",function(b,i,a){var z=0,t=0;for(var j=Math.max(0,i-2);j<=Math.min(a.length-1,i+2);j++){z+=a[j].zehir;t+=a[j].alim}return t?100*z/t:null}],
+["Zehri tatmış olanların payı (%)","hafızalı kollarda: 3’ün zehirli olduğunu kendi tablosundan bilenler",function(b){return b.nufus?100*b.bilen/b.nufus:null}],
+["Sıcaklık geni","nüfustaki ortalama; evrim bu geni hangi yöne itiyor?",function(b){return b.temp}]];
+function grafikler(){var kap=$("grafikler");kap.innerHTML="";
+  GRAFIK.forEach(function(q){var d=document.createElement("div");d.className="grafik";d.innerHTML="<b>"+q[0]+"</b><small>"+q[1]+"</small><canvas></canvas>";kap.appendChild(d);ciz(d.querySelector("canvas"),q[2])})}
+function ciz(c,fn,kollar,tmax){
+  var dpr=window.devicePixelRatio||1,W=c.clientWidth||520,H=230;c.width=W*dpr;c.height=H*dpr;c.style.height=H+"px";
+  var g=c.getContext("2d");g.scale(dpr,dpr);
+  var L=44,R=26,T=8,B=24,mx=0,cizgiler=[];
+  (kollar||SIRA).forEach(function(k){if((!kollar&&!acik[k])||!SER[k])return;
+    var p=SER[k].map(function(b,i,a){return[b.t,fn(b,i,a)]}).filter(function(q){return q[1]!==null&&isFinite(q[1])});
+    p.forEach(function(q){mx=Math.max(mx,q[1])});cizgiler.push([k,p])});
+  mx=mx||1;var us=Math.pow(10,Math.floor(Math.log(mx)/Math.LN10)),o=mx/us,adim=o<=2?us/2:o<=5?us:us*2;mx=Math.ceil(mx/adim-1e-9)*adim;
+  var tm=tmax||V.tur,X=function(t){return L+(W-L-R)*t/tm},Y=function(v){return T+(H-T-B)*(1-v/mx)};
+  g.font="11px Segoe UI";g.fillStyle="#8b949e";g.strokeStyle="#30363d";g.lineWidth=1;
+  for(var v=0;v<=mx+1e-9;v+=adim){g.beginPath();g.moveTo(L,Y(v));g.lineTo(W-R,Y(v));g.stroke();g.textAlign="right";g.fillText(String(+v.toFixed(2)).replace(".",","),L-6,Y(v)+4)}
+  g.textAlign="center";for(var t=0;t<=tm;t+=tm/5)g.fillText(Math.round(t),X(t),H-6);
+  cizgiler.forEach(function(q){g.strokeStyle=RENK[q[0]];g.lineWidth=2;g.beginPath();
+    q[1].forEach(function(p,i){if(i)g.lineTo(X(p[0]),Y(p[1]));else g.moveTo(X(p[0]),Y(p[1]))});g.stroke()})}
+function kosuListesi(){var s=$("kosu"),onceki=s.value;s.innerHTML="";
+  var l=V.kosular.filter(function(k){return k.kare});
+  l.sort(function(a,b){return SIRA.indexOf(b.kol)-SIRA.indexOf(a.kol)||a.tohum-b.tohum});
+  l.forEach(function(k){var o=document.createElement("option");o.value=k.ad;o.textContent=AD[k.kol]+" · tohum "+k.tohum+(k.ozet.yok?" (yok oldu)":k.bitti?"":" (yarım)");s.appendChild(o)});
+  s.onchange=function(){yukle(s.value)};
+  var q=new URLSearchParams(location.search);if(!onceki&&q.get("kosu"))onceki=q.get("kosu");
+  if(l.length&&location.hash!=="#canli"){if(onceki)s.value=onceki;yukle(s.value)}}
+function yukle(ad){if(ad==="canli"){canliAc();return}
+  dur();$("bilgi").textContent="Yükleniyor: "+ad+" …";var e=document.createElement("script");e.src="kayit/"+ad+"/kare.js";
+  e.onerror=function(){$("bilgi").textContent="Kayıt yüklenemedi: "+ad};document.body.appendChild(e)}
+function KARE(v){if(v.canli){if($("kosu").value!=="canli")return;KR=v;kareNo=v.kare.length-1;$("kaydir").max=kareNo;$("kaydir").value=kareNo;kareCiz();return}
+  KR=v;kareNo=0;var qt=+new URLSearchParams(location.search).get("tur");if(qt){for(var i=0;i<v.kare.length;i++)if(v.kare[i][0]<=qt)kareNo=i}
+  $("kaydir").max=v.kare.length-1;$("kaydir").value=kareNo;kareCiz()}
+function kareCiz(){if(!KR)return;
+  var k=KR.kare[kareNo],c=$("dunya"),g=c.getContext("2d"),W=KR.W,h=c.width/W,res=k[1],a=k[2],bilen=0,soy={},kus=0;
+  g.fillStyle="#0d1117";g.fillRect(0,0,c.width,c.height);
+  for(var i=0;i<res.length;i++){var r=res.charCodeAt(i)-48;
+    g.fillStyle=r===0?"#131a22":TUZAK.indexOf(r)>=0?"#8f2a24":"hsl(135,"+(30+r*4)+"%,"+(9+r*5.5)+"%)";
+    g.fillRect((i%W)*h,((i/W)|0)*h,h-1,h-1)}
+  for(var j=0;j<a.length;j+=6){
+    g.beginPath();g.arc(a[j]*h+h/2-.5,a[j+1]*h+h/2-.5,h*.36,0,6.3);
+    g.fillStyle="hsl("+(a[j+3]*137.5%360)+",90%,64%)";g.fill();
+    if(a[j+5]){g.lineWidth=1.6;g.strokeStyle="#fff";g.stroke();bilen++}
+    soy[a[j+3]]=1;kus=Math.max(kus,a[j+4])}
+  $("bilgi").innerHTML="tur <b>"+k[0]+"</b> · nüfus <b>"+a.length/6+"</b> · zehri bilen <b>"+bilen+"</b><br>yaşayan soy <b>"+Object.keys(soy).length+"</b> · en ileri kuşak <b>"+kus+"</b>"+(KR.canli?"<br><b style=color:#f85149>● canlı</b> · "+AD[KR.kol]+" · tohum "+KR.tohum:"")}
+function dur(){clearInterval(zamanlayici);zamanlayici=null;$("oynat").textContent="▶ Oynat"}
+function oynat(){if(zamanlayici){dur();return}
+  if(KR&&kareNo>=KR.kare.length-1)kareNo=0;
+  $("oynat").textContent="❚❚ Durdur";
+  zamanlayici=setInterval(function(){if(!KR)return;kareNo++;if(kareNo>=KR.kare.length){kareNo=KR.kare.length-1;dur()}$("kaydir").value=kareNo;kareCiz()},1000/+$("hiz").value)}
+$("oynat").onclick=oynat;
+$("hiz").onchange=function(){if(zamanlayici){dur();oynat()}};
+$("kaydir").oninput=function(){kareNo=+this.value;kareCiz()};
+function uzun(){var r=V.kol.L2U[0],s=r.seri,kap=$("uzungrafik"),v=function(x){return x.toFixed(2).replace(".",",")};$("uzun").hidden=false;
+  $("uzunnot").textContent="Aynı kurallarla tek bir dünya (LLM + notlar + miras, tohum "+r.tohum+") çok daha uzun çalıştırıldı: "+r.tur.toLocaleString("tr-TR")+" tur"+(r.bitti?"":" (süre dolunca durduruldu)")+". Son yarıda ortalama nüfus "+f1(r.ozet.nufus)+", zehir alma %"+f1(r.ozet.zehir_yuzde2)+". Sıcaklık geni "+v(s[0][9])+" ile başladı, sonunda "+v(s[s.length-1][9])+" oldu. "+r.ozet.kusak+" kuşak geçti; başlangıçtaki 40 soydan "+r.ozet.soy+" tanesi yaşıyor.";
+  kap.innerHTML="";
+  GRAFIK.forEach(function(q){var d=document.createElement("div");d.className="grafik";d.innerHTML="<b>"+q[0]+"</b><small>"+q[1]+"</small><canvas></canvas>";kap.appendChild(d);ciz(d.querySelector("canvas"),q[2],["L2U"],r.tur)})}
+var canliZ=null;
+function canliAc(){dur();var s=$("kosu");
+  if(!s.querySelector("option[value=canli]")){var o=document.createElement("option");o.value="canli";o.textContent="● Canlı dünya";s.insertBefore(o,s.firstChild)}
+  s.value="canli";s.onchange=function(){yukle(s.value)};clearInterval(canliZ);
+  canliZ=setInterval(function(){if($("kosu").value!=="canli"){clearInterval(canliZ);return}
+    var e=document.createElement("script");e.src="kayit/canli/kare.js?"+Date.now();e.onload=e.onerror=function(){e.remove()};document.body.appendChild(e)},1000)}
+if(location.hash==="#canli")window.addEventListener("load",function(){canliAc();$("dunya").scrollIntoView()});
+window.onresize=function(){if(V){grafikler();if(V.kol.L2U)uzun()}};
+</script>
+<script>(function(){var b=new URLSearchParams(location.search).get("bolum");if(!b)return;var hedef=document.getElementById(b);
+Array.prototype.forEach.call(document.querySelectorAll("main>section"),function(s){if(!s.contains(hedef))s.style.display="none"});})();</script>
+<script src="kayit/ozet.js"></script>
+<script src="kayit/bulgular.js"></script>
+</body>
+</html>
